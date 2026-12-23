@@ -6,7 +6,7 @@ App Android en Flutter para llevar el mantenimiento de dos coches: kilometraje, 
 
 **Sé preciso y conciso en todo lo que reportes por consola. Menciona solo lo imprescindible.**
 
-- No vuelques logs, diffs ni salidas completas de comandos. Un `flutter test` exitoso se resume en una línea (`+94: All tests passed!`), no en la lista de los 94 tests.
+- No vuelques logs, diffs ni salidas completas de comandos. Un `flutter test` exitoso se resume en una línea (`All tests passed!`), no en la lista de tests.
 - Usa siempre los modos silenciosos y acotados: `flutter test --reporter=failures-only`, `| Select-Object -Last N`, `git log --oneline`, `git status --short`.
 - Cuando algo falla, ahí sí saca el detalle necesario para diagnosticar — el ahorro no aplica a lo que hace falta para arreglar algo.
 - No repitas información que ya está en este fichero (rutas, comandos, arquitectura) a modo de resumen "por si acaso". Si hace falta, referencia la sección de este documento en vez de reexplicarla.
@@ -14,9 +14,10 @@ App Android en Flutter para llevar el mantenimiento de dos coches: kilometraje, 
 
 ## Estado del proyecto
 
-- **Fase 1** (cimientos) y **Fase 2** (mantenimientos y avisos): completas y fusionadas. 94 tests, `flutter analyze` limpio.
-- **Roadmap a partir de la fase 3**: identidad técnica del vehículo → motor de recomendaciones → catálogo de piezas → integración mantenimiento/piezas → compra. Notificaciones/ajustes/backup y componentes/facturas/gastos quedan deprioritizados, sin fase asignada. Sin plan de implementación todavía — solo el documento de visión.
-- Repositorio: `https://github.com/dcastillosaez/Aplicacion_Coche` (privado). Rama de trabajo: `fase-1` (histórica; en ella se han implementado también las fases 2 en adelante). PR #1 abierto contra `main`.
+- **Hecho y fusionado en `main`**: fase 1 (cimientos), fase 2 (mantenimientos y avisos), fase 3 (identidad técnica del vehículo), fase 4 (motor de recomendaciones), taxonomía de tipos de mantenimiento, gastos, notificaciones y ajustes v1.
+- **Diseñado, sin implementar**: exportar e importar un vehículo.
+- **Siguiente en el roadmap**: catálogo de piezas (fase 5) → integración mantenimiento/piezas (fase 6) → compra (fase 7). Sin plan de implementación todavía. La copia de seguridad completa y los componentes/facturas siguen sin fase asignada.
+- Repositorio: `https://github.com/dcastillosaez/Aplicacion_Coche`. Cada trabajo va en su propia rama y se fusiona en `main`.
 - La app es **offline por diseño** (sin permiso `INTERNET`). Se mantiene así hasta la fase del catálogo de piezas, donde se convierte en una decisión explícita a tomar, no un descuido — ver el roadmap.
 
 ## Dónde está cada cosa
@@ -26,20 +27,25 @@ App Android en Flutter para llevar el mantenimiento de dos coches: kilometraje, 
 | Diseño original (modelo de datos, decisiones, alcance) | `docs/superpowers/specs/2026-08-09-app-mantenimiento-vehiculos-design.md` |
 | Plan de implementación, Fase 1 | `docs/superpowers/plans/2026-08-09-fase-1-cimientos-y-vehiculos.md` |
 | Plan de implementación, Fase 2 | `docs/superpowers/plans/2026-08-10-fase-2-mantenimientos-y-avisos.md` |
+| Plan de implementación, Fase 3 | `docs/superpowers/plans/2026-08-12-fase-3-identidad-tecnica-vehiculo.md` |
+| Plan de implementación, Fase 4 | `docs/superpowers/plans/2026-08-12-fase-4-motor-recomendaciones.md` |
+| Taxonomía, gastos, notificaciones y ajustes: diseños y planes | `docs/superpowers/specs/` y `docs/superpowers/plans/`, con fecha y tema en el nombre |
+| Diseño de exportar e importar un vehículo | `docs/superpowers/specs/2026-08-28-exportar-importar-vehiculo-design.md` |
 | **Roadmap fase 3 en adelante** (identidad técnica, motor de recomendaciones, catálogo de piezas) | `docs/superpowers/specs/2026-08-12-roadmap-identidad-tecnica-catalogo-piezas.md` |
 | Progreso de la ejecución tarea a tarea | `.superpowers/sdd/progress.md` (no versionado) |
 
-Antes de planificar cualquier tarea de la fase 3, lee el roadmap completo — fija el modelo de datos objetivo (`VehicleSpecifications`, y más adelante `Parts`/`PartCompatibility`) y qué queda deliberadamente fuera hasta que el catálogo de piezas lo justifique.
+Antes de planificar cualquier tarea de la fase 5 en adelante, lee el roadmap completo — fija el modelo de datos objetivo (`VehicleSpecifications`, ya implementado, y `Parts`/`PartCompatibility`) y qué queda deliberadamente fuera hasta que el catálogo de piezas lo justifique.
 
 ## Arquitectura
 
-Tres capas, regla estricta: `lib/domain/` **nunca** importa `package:drift/...` ni `package:flutter/...`. Es lógica pura, comprobada en revisiones anteriores porque romperla se intentó por accidente al menos una vez (ver `lib/domain/fuel_type.dart` y `maintenance_category.dart`, movidos desde la capa de datos por este motivo, con reexport desde `lib/data/tables/` para no romper la serialización de Drift ya persistida).
+Regla estricta entre capas: `lib/domain/` **nunca** importa `package:drift/...` ni `package:flutter/...`. Es lógica pura, comprobada en revisiones anteriores porque romperla se intentó por accidente al menos una vez (ver `lib/domain/fuel_type.dart` y `maintenance_category.dart`, movidos desde la capa de datos por este motivo, con reexport desde `lib/data/tables/` para no romper la serialización de Drift ya persistida).
 
 ```
 lib/data/       Drift (SQLite): tablas, DAOs, migraciones, PhotoStorage
 lib/domain/     lógica pura: motor de vencimientos, ITV, ritmo de uso, plantillas, catálogos
 lib/providers/  Riverpod: conecta datos y dominio con la interfaz
-lib/ui/         pantallas y widgets, organizados por feature (home, vehicle, maintenance, mileage, history, theme, common)
+lib/services/   integración con Android: notificaciones, permisos, accesos directos
+lib/ui/         pantallas y widgets, organizados por feature (home, vehicle, maintenance, mileage, history, expenses, settings, shell, theme, common)
 ```
 
 Estado con Riverpod. Valores derivados (próximo km, próxima fecha, estado) **nunca se persisten**: se calculan siempre a partir de las lecturas y registros reales.
